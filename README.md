@@ -58,41 +58,118 @@ make token role=admin user=me # mint a dev JWT
 ## Project layout
 
 ```
-aegis-rag-platform/
-├── src/
-│   └── aegis_rag/                # the import package (NOT a generic "app")
-│       ├── api/                  # FastAPI routers, middleware, v1 sub-API
-│       │   ├── main.py           # app factory / entrypoint
-│       │   ├── middleware/       # auth, rate limiting
-│       │   └── v1/               # /health /auth /documents /chat
-│       ├── application/          # use cases (no framework imports)
-│       │   ├── dto/              # request/response models crossing layers
-│       │   ├── prompts/          # prompt templates
-│       │   └── services/
-│       │       └── pipeline/     # LangGraph guarded-RAG graph + nodes/
-│       ├── core/                 # config, security, exceptions, cache
-│       ├── domain/               # entities + interfaces (pure Python)
-│       │   ├── entities/
-│       │   └── interfaces/       # ports implemented by infrastructure
-│       ├── infrastructure/       # adapters: postgres, pinecone, s3, llm,
-│       │                          # embeddings, extractors, guardrails, redis
-│       ├── observability/        # metrics, tracing
-│       ├── evaluation/           # golden sets, metrics, reports
-│       └── worker/               # ARQ worker settings & task handlers
-├── alembic/                      # Alembic env + versioned migrations
-├── tests/
-│   ├── unit/                     # per-layer mirrors of src/
-│   ├── integration/api/          # app + DB fixtures
-│   ├── e2e/                      # frontend-contract style scenarios
-│   └── eval/                     # RAG quality evaluation
-├── scripts/                      # operational CLI (manage.py entry point)
-├── docs/                         # architecture, ADRs, runbooks
-├── Dockerfile                    # multi-stage, python:3.12-slim
-├── docker-compose.yml            # api + worker + redis (Postgres = Neon, external)
-├── Makefile                      # all developer tasks
-├── setup.sh                      # one-shot bootstrap: dev or server
-├── pyproject.toml                # THE dependency + tooling manifest
-└── .env.example                  # placeholder-only env template   
+(aegis-rag-platform) imranali@Imrans-MacBook-Air Multi_agents_project % tree
+.
+├── Dockerfile
+├── Makefile
+├── README.md
+├── alembic
+├── docker-compose.yml
+├── docs
+│   ├── architecture.md
+│   └── legacy-bugs-and-fixes.md
+├── pyproject.toml
+├── scripts
+│   └── manage.py
+├── setup.sh
+├── src
+│   └── aegis_rag
+│       ├── __init__.py
+│       ├── api
+│       │   ├── __init__.py
+│       │   ├── main.py
+│       │   ├── middleware
+│       │   │   ├── __init__.py
+│       │   │   ├── auth.py
+│       │   │   └── rate_limit.py
+│       │   ├── static
+│       │   └── v1
+│       │       ├── __init__.py
+│       │       ├── router.py
+│       │       └── routers
+│       │           └── __init__.py
+│       ├── application
+│       │   ├── __init__.py
+│       │   ├── dto
+│       │   │   └── __init__.py
+│       │   ├── prompts
+│       │   │   └── __init__.py
+│       │   └── services
+│       │       ├── __init__.py
+│       │       └── pipeline
+│       │           ├── __init__.py
+│       │           └── nodes
+│       │               └── __init__.py
+│       ├── core
+│       │   ├── __init__.py
+│       │   ├── cache.py
+│       │   ├── config.py
+│       │   ├── exceptions.py
+│       │   └── security.py
+│       ├── domain
+│       │   ├── __init__.py
+│       │   ├── entities
+│       │   │   └── __init__.py
+│       │   └── interfaces
+│       │       └── __init__.py
+│       ├── evaluation
+│       │   ├── __init__.py
+│       │   ├── golden_set
+│       │   ├── metrics.py
+│       │   └── reports
+│       ├── infrastructure
+│       │   ├── __init__.py
+│       │   ├── cache
+│       │   │   └── __init__.py
+│       │   ├── database
+│       │   │   ├── __init__.py
+│       │   │   └── repositories
+│       │   │       └── __init__.py
+│       │   ├── embeddings
+│       │   │   └── __init__.py
+│       │   ├── extractors
+│       │   │   └── __init__.py
+│       │   ├── guardrails
+│       │   │   └── __init__.py
+│       │   ├── llm
+│       │   │   └── __init__.py
+│       │   ├── storage
+│       │   │   └── __init__.py
+│       │   └── vector_store
+│       │       └── __init__.py
+│       ├── observability
+│       │   ├── __init__.py
+│       │   ├── metrics.py
+│       │   └── tracing.py
+│       └── worker
+│           ├── __init__.py
+│           ├── queues.py
+│           └── tasks.py
+├── tests
+│   ├── __init__.py
+│   ├── conftest.py
+│   ├── e2e
+│   │   └── __init__.py
+│   ├── eval
+│   │   └── __init__.py
+│   ├── fixtures
+│   │   └── __init__.py
+│   ├── integration
+│   │   ├── __init__.py
+│   │   └── api
+│   │       └── __init__.py
+│   └── unit
+│       ├── __init__.py
+│       ├── application
+│       │   └── __init__.py
+│       ├── core
+│       │   └── __init__.py
+│       └── infrastructure
+│           └── __init__.py
+└── uv.lock
+
+46 directories, 62 files
+(aegis-rag-platform) imranali@Imrans-MacBook-Air Multi_agents_project % 
 ```
 
 ## Dependencies at a glance
