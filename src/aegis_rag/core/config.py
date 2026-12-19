@@ -1,5 +1,5 @@
 """Pydantic settings loaded from the environment (.env)."""
-from pydantic_settings import BaseSettings
+from pydantic_settings import BaseSettings,settings
 
 
 class Settings(BaseSettings):
