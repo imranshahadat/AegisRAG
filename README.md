@@ -236,4 +236,4 @@ Target: **≥ 90 %** line coverage on `domain/` and `core/`.
 - `.env` is **never** committed; `.env.example` documents required vars
 - API keys scoped per-provider; rotation via env var change + restart
 - Guardrails module enforces token limits and blocked-topic filtering
-- TODO: add audit logging, PII redaction, and SOC 2 evidence collection
+- TODO: add audit logging, PII redaction, and SOC 2 evidence collection,Just getting start omly applied llm
