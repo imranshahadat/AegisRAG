@@ -11,41 +11,136 @@ services and isolated unit testing.
 ## Repository Structure
 
 ```
-Multi_agents_project/
-├── src/aegis_rag/
-│   ├── core/
-│   │   ├── config/          # Pydantic-settings composition (LLM, Embedding, VectorStore, DB, Sources, Guardrails)
-│   │   │   ├── __init__.py  # Top-level Settings + get_settings() singleton
-│   │   │   ├── base.py      # Shared AegisBaseSettings
-│   │   │   ├── types.py     # All enums (LLMProvider, EmbeddingProvider, etc.)
-│   │   │   ├── llm.py       # LLMConfig
-│   │   │   ├── embedding.py # EmbeddingConfig
-│   │   │   ├── vector_store.py
-│   │   │   ├── database.py
-│   │   │   ├── sources.py
-│   │   │   └── guardrails.py
-│   │   └── exceptions.py    # Exception hierarchy (LLMError, ConfigurationError, etc.)
-│   ├── domain/
-│   │   └── interfaces/
-│   │       └── llm.py       # ILLMProvider port, LLMRequest, LLMResponse, StreamChunk
-│   ├── application/         # Use-case services (RAG pipeline, ingestion, query)
-│   └── infrastructure/
-│       ├── llm/
-│       │   ├── base.py      # Completion DTO + LLMErrorMapper
-│       │   ├── gateway.py   # LLMGateway (retry, backoff, fallback chain)
-│       │   └── providers.py # OpenAI, Gemini, Anthropic, OpenRouter, Vercel, Ollama adapters
-│       ├── embeddings/      # Cohere / OpenAI / SudoABC adapters
-│       ├── vector_store/    # Qdrant / Pinecone adapters
-│       ├── database/        # PostgreSQL (asyncpg) + Redis
-│       └── sources/         # S3, GDrive, SharePoint, LocalFS, WebCrawl loaders
-├── tests/
-│   ├── unit/
-│   ├── integration/
-│   └── conftest.py
-├── docs/                    # See docs/ folder below
-├── .env.example
+(aegis-rag-platform) imranali@Imrans-MacBook-Air Multi_agents_project % tree
+.
+├── Dockerfile
+├── Makefile
+├── README.md
+├── alembic
+├── docker-compose.yml
+├── docs
+│   ├── API.md
+│   ├── ARCHITECTURE.md
+│   ├── CONTRIBUTING.md
+│   ├── DIAGRAMS.md
+│   └── SETUP.md
 ├── pyproject.toml
-└── Makefile
+├── scripts
+│   └── manage.py
+├── setup.sh
+├── src
+│   └── aegis_rag
+│       ├── __init__.py
+│       ├── api
+│       │   ├── __init__.py
+│       │   ├── main.py
+│       │   ├── middleware
+│       │   │   ├── __init__.py
+│       │   │   ├── auth.py
+│       │   │   └── rate_limit.py
+│       │   ├── static
+│       │   └── v1
+│       │       ├── __init__.py
+│       │       ├── router.py
+│       │       └── routers
+│       │           └── __init__.py
+│       ├── application
+│       │   ├── __init__.py
+│       │   ├── dto
+│       │   │   └── __init__.py
+│       │   ├── prompts
+│       │   │   └── __init__.py
+│       │   └── services
+│       │       ├── __init__.py
+│       │       └── pipeline
+│       │           ├── __init__.py
+│       │           └── nodes
+│       │               └── __init__.py
+│       ├── core
+│       │   ├── __init__.py
+│       │   ├── cache.py
+│       │   ├── config
+│       │   │   ├── __init__.py
+│       │   │   ├── base.py
+│       │   │   ├── database.py
+│       │   │   ├── embedding.py
+│       │   │   ├── guardrails.py
+│       │   │   ├── llm.py
+│       │   │   ├── sources.py
+│       │   │   ├── types.py
+│       │   │   └── vector_store.py
+│       │   ├── config.py
+│       │   ├── exceptions.py
+│       │   └── security.py
+│       ├── domain
+│       │   ├── __init__.py
+│       │   ├── entities
+│       │   │   └── __init__.py
+│       │   └── interfaces
+│       │       ├── __init__.py
+│       │       └── llm.py
+│       ├── evaluation
+│       │   ├── __init__.py
+│       │   ├── golden_set
+│       │   ├── metrics.py
+│       │   └── reports
+│       ├── infrastructure
+│       │   ├── __init__.py
+│       │   ├── cache
+│       │   │   └── __init__.py
+│       │   ├── database
+│       │   │   ├── __init__.py
+│       │   │   └── repositories
+│       │   │       └── __init__.py
+│       │   ├── embeddings
+│       │   │   └── __init__.py
+│       │   ├── extractors
+│       │   │   └── __init__.py
+│       │   ├── guardrails
+│       │   │   └── __init__.py
+│       │   ├── llm
+│       │   │   ├── __init__.py
+│       │   │   ├── base.py
+│       │   │   ├── gateway.py
+│       │   │   └── providers.py
+│       │   ├── storage
+│       │   │   └── __init__.py
+│       │   └── vector_store
+│       │       └── __init__.py
+│       ├── observability
+│       │   ├── __init__.py
+│       │   ├── metrics.py
+│       │   └── tracing.py
+│       └── worker
+│           ├── __init__.py
+│           ├── queues.py
+│           └── tasks.py
+├── tests
+│   ├── __init__.py
+│   ├── conftest.py
+│   ├── e2e
+│   │   └── __init__.py
+│   ├── eval
+│   │   └── __init__.py
+│   ├── fixtures
+│   │   └── __init__.py
+│   ├── integration
+│   │   ├── __init__.py
+│   │   └── api
+│   │       └── __init__.py
+│   └── unit
+│       ├── __init__.py
+│       ├── application
+│       │   └── __init__.py
+│       ├── core
+│       │   ├── __init__.py
+│       │   └── test_llm_gateway.py
+│       └── infrastructure
+│           └── __init__.py
+└── uv.lock
+
+47 directories, 79 files
+(aegis-rag-platform) imranali@Imrans-MacBook-Air Multi_agents_project % 
 ```
 
 ## Build & Dev Commands
