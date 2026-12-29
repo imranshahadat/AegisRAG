@@ -1,81 +1,121 @@
 """Pydantic settings loaded from the environment (.env)."""
 # src/aegis_rag/core/config.py
-from pydantic import BaseModel, Field, SecretStr
+from enum import Enum
+from functools import lru_cache
+
+from pydantic import SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+# SecretStr will priint *** if any api key leaks in the terminal
+# type safe so i cannot chnage the values or enter the duplicated values
+class LLMProvider(str, Enum):
 
-# ─── Reusable model endpoint ────────────────────────────────────────────────
+    GEMINI = "gemini"
+    VERCEL = "vercel"
+    OPENROUTER = "openrouter"
 
-class ModelEndpoint(BaseModel):
-    """A single LLM/embedding endpoint (OpenAI-compatible)."""
-    model: str
-    base_url: str = "https://ai-gateway.vercel.sh/v1"
-    api_key: SecretStr = SecretStr("")
-    # Multimodal capabilities (extend as needed)
-    modalities: list[str] = Field(default_factory=lambda: ["text"])
+class EMBEDProvider(str,Enum):
+     COHERE = "cohere"
+     "SudoABC" = "sudo_abc"
 
-
-# ─── LLM config: primary + fallback chain ───────────────────────────────────
-
-class LLMConfig(BaseModel):
-    primary: ModelEndpoint = Field(
-        default_factory=lambda: ModelEndpoint(model="openai/gpt-4o-mini")
-    )
-    fallbacks: list[ModelEndpoint] = Field(default_factory=list)
-
-    @property
-    def all_models(self) -> list[ModelEndpoint]:
-        """Ordered chain: primary first, then fallbacks."""
-        return [self.primary, *self.fallbacks]
+class VectorStore(str,Enum):
+     QDRRANT = "qdrant" 
 
 
-# ─── Embedding config: primary + fallback ───────────────────────────────────
+class DataBase(str,Enum):
+     POSTGRESQL = "postgresql" 
 
-class EmbeddingConfig(BaseModel):
-    primary: ModelEndpoint = Field(
-        default_factory=lambda: ModelEndpoint(model="openai/text-embedding-3-small")
-    )
-    fallbacks: list[ModelEndpoint] = Field(default_factory=list)
-    dimensions: int = 1536
-
-    @property
-    def all_models(self) -> list[ModelEndpoint]:
-        return [self.primary, *self.fallbacks]
-
-
-# ─── Root settings ──────────────────────────────────────────────────────────
-
+    # ___where the document comes from or the source of documents 
+    #  
+class SOurcesforDocument(str,Enum):
+     GOOGLEDRIVE = "googledrive"
+     S3 = "S3"
+     Sharepoint="sharepoint" 
+    #  hi ai add two more source providers
+# this will read the env file and prefrences the env file only 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_file=".env",
+        env_file_encoding="utf-8",
         env_prefix="AEGIS_",
-        env_nested_delimiter="__",
-        extra="ignore",
-        frozen=True,
+        case_sensitive=False,
     )
 
-    app_env: str = "dev"
-    debug: bool = False
 
-    # LLM (primary + fallbacks)
-    llm: LLMConfig = Field(default_factory=LLMConfig)
-
-    # Embeddings (primary + fallbacks)
-    embedding: EmbeddingConfig = Field(default_factory=EmbeddingConfig)
-
-    # Vector store
-    vector_store_url: str = "http://localhost:6333"
-    vector_store_collection: str = "aegis_docs"
-
-    # Chunking
-    chunk_size: int = 512
-    chunk_overlap: int = 64
-
-    # Database
-    database_url: str = "sqlite+aiosqlite:///./aegis.db"
-
-    # Rate limiting
-    rate_limit_per_minute: int = 60
+    app_name: str = "AegisRAG"
+    environment: str = "development"
 
 
-settings = Settings()   
+    llm_provider:LLMProvider = LLMProvider.OPENAI
+    llm_model: str = "gpt-4o"
+    llm_api_key: SecretStr = SecretStr("")
+    llm_base_url: str | None = None
+    llm_temperature: float = 0.2
+    llm_max_tokens: int = 2048
+    llm_timeout: float = 60.0
+
+    llm_fallbacks: list[LLMProvider] = []
+
+    # Per-fallback model overrides (optional)
+    # .env: LLM_FALLBACK_MODELS={"gemini":"gemini-2.0-flash","openrouter":"meta-llama/llama-3.1-70b"}
+    llm_fallback_models: dict[str, str] = {}
+
+    # ─── Retry ─────────────────────────────────────────────
+    llm_max_retries: int = 2          # retries per provider before falling back
+    llm_retry_backoff: float = 1.0   # base delay (seconds), doubles each attempt
+
+
+
+    
+    # ─── Provider-specific keys ────────────────────────────
+    gemini_api_key: SecretStr = SecretStr("")
+    openrouter_api_key: SecretStr = SecretStr("")
+    vercel_ai_api_key: SecretStr = SecretStr("")
+
+    # ____EMbed Provider ___________________________
+
+    embed_provider:EMBEDProvider=EMBEDProvider.COHERE
+    embedding_model: str = "text-embedding-3-small"
+
+    pinecone_api_key: SecretStr = SecretStr("")
+    pinecone_index: str = "aegis-rag"
+
+    database_url: SecretStr = SecretStr("postgresql+asyncpg://localhost/aegis")
+
+    redis_url: SecretStr = SecretStr("redis://localhost:6379/0")
+
+    # ─── S3 ────────────────────────────────────────────────
+    s3_bucket: str = "aegis-documents"
+    aws_region: str = "us-east-1"
+    aws_access_key_id: SecretStr = SecretStr("")
+    aws_secret_access_key: SecretStr = SecretStr("")
+
+    # ─── Guardrails ────────────────────────────────────────
+    guardrail_enabled: bool = True
+    guardrail_max_input_tokens: int = 4096
+
+    @field_validator("llm_api_key", mode="before")
+    @classmethod
+    def _require_key_for_cloud(cls, v, info) -> str:
+            provider = info.data.get("llm_provider")
+            if provider in (LLMProvider.OPENAI, LLMProvider.GEMINI,
+                            LLMProvider.VERCEL, LLMProvider.OPENROUTER,
+                            LLMProvider.ANTHROPIC) and not v:
+                raise ValueError(
+                    f"LLM_API_KEY is required for {provider.value} provider"
+                )
+            return v
+
+    @field_validator("environment")
+    @classmethod
+    def _validate_env(cls, v: str) -> str:
+            allowed = {"development", "staging", "production"}
+            if v not in allowed:
+                raise ValueError(f"AEGIS_ENVIRONMENT must be one of {allowed}")
+            return v
+
+
+@lru_cache
+def get_settings() -> Settings:
+    """Singleton — call this everywhere instead of re-reading .env."""
+    return Settings()
